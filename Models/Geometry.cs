@@ -12,7 +12,7 @@ namespace Billet
         public double a { get; set; } = 150; // расстояние от края корпуса до оси открывания крышки
         public double alfa_cut { get; set; } = 0; // угол уклона резки зуба корпуса
         public double b_k { get; set; } = 5; // зазор просвета между внешним радиусом крышки и внутренним радиусом зева корпуса
-        public double b_pr { get; set; } = 11; // зазор просвета между вырезом в крышке и внутренним радиусом зуба корпуса
+        public double b_pr { get; set; } = 0; // зазор просвета между вырезом в крышке и внутренним радиусом зуба корпуса
         public double b_z { get; set; } = 20; // минимальный зазор между зубьями корпуса и крышки в открытом положении
         public double D_corp_ex { get; set; } = 0; // внешний диаметр корпуса
         public double D_nom { get; set; } = 1400; // проходное сечение корпуса
@@ -43,5 +43,31 @@ namespace Billet
         public double s_21 { get; set; } = 10; // толщина зуба корпуса
         public double z { get; set; } = 10; // глубина обнижения зуба крышки
 
+        /// <summary>
+        /// Создает полную копию текущего объекта геометрии.
+        /// </summary>
+        public Geometry Clone()
+        {
+            return (Geometry)this.MemberwiseClone();
+        }
+
+        /// <summary>
+        /// Восстанавливает параметры, которые изменяются в ходе подбора (кроме b_pr).
+        /// </summary>
+        public void RestoreFrom(Geometry source)
+        {
+            if (source == null)
+            {
+                throw new ArgumentNullException(nameof(source));
+            }
+
+            this.alfa_cut = source.alfa_cut;
+            this.D_corp_ex = source.D_corp_ex;
+            this.h = source.h;
+            this.R_ex = source.R_ex;
+            this.s_1 = source.s_1;
+            this.s_11 = source.s_11;
+            this.s_21 = source.s_21;
+        }
     }
 }

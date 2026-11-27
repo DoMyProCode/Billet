@@ -12,5 +12,6 @@ namespace Billet
         public double ToothStep { get; set; } = 1;
         public double DiameterStep { get; set; } = 2;
         public double CapStep { get; set; } = 1;
+        public double ClearanceStep { get; set; } = 1;
     }
 }

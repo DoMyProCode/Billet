@@ -45,39 +45,75 @@ namespace Billet
             {
                 case "horizontal":
 
-                    SelectCapGeometry();
-                    SelectCorpusGeometry();
-
-                    if (_geometry.h < _geometry.r_5)
+                    if (_geometry.b_pr < _limits.Clearances + 1)
                     {
-                        double minAngleDeg = Math.Atan(_geometry.r_5 / _geometry.s_21) * (180.0 / Math.PI);
-                        _geometry.alfa_cut = Round.RoundUpToStep(minAngleDeg, 1);
-                        UpdateGrooveDepth();
-
-                        // Пересчитываем корпус сразу после первого изменения _geometry.h, 
-                        // так как глубина канавки уже увеличилась
-                        SelectCorpusGeometry();
+                        _geometry.b_pr = _limits.Clearances + 1; // начальный зазор просвета
                     }
 
-                    const double maxCuttingAngle = 85.0; // Защита от бесконечного цикла
+                    // Сохраняем исходную геометрию перед началом итераций по b_pr
+                    Geometry initialGeometry = _geometry.Clone();
 
-                    while (!CheckCuttingAngle())
+                    const int maxIterations = 1000;
+                    int iteration = 0;
+
+                    while (true)
                     {
-                        if (_geometry.alfa_cut >= maxCuttingAngle)
+                        if (iteration++ > maxIterations)
                         {
-                            throw new InvalidOperationException($"Не удалось подобрать угол резки: достигнут предел {maxCuttingAngle} град.");
+                            throw new InvalidOperationException("Не удалось подобрать зазор b_pr: превышено максимальное число итераций.");
                         }
 
-                        _geometry.alfa_cut += 1;
+                        // Сбрасываем зависимые размеры к исходным перед проходом с текущим b_pr
+                        _geometry.RestoreFrom(initialGeometry);
 
-                        UpdateGrooveDepth();
-                        SelectCorpusGeometry();
+                        SelectCapGeometry();
+                        SelectCorpusGeometry(); // расчет с _geometry.h = 0 для того чтобы определить порядок толщины зуба корпуса
+
+                        if (_geometry.h < _geometry.r_5)
+                        {
+                            double minAngleDeg = Math.Atan(_geometry.r_5 / _geometry.s_21) * (180.0 / Math.PI);
+                            _geometry.alfa_cut = Round.RoundUpToStep(minAngleDeg, 1);
+                            UpdateGrooveDepth();
+
+                            // Пересчитываем корпус сразу после первого изменения _geometry.h после определения начального угла, 
+                            // так как глубина канавки уже увеличилась
+                            SelectCorpusGeometry();
+                        }
+
+                        const double maxCuttingAngle = 85.0; // Защита от бесконечного цикла
+
+                        while (!CheckCuttingAngle())
+                        {
+                            if (_geometry.alfa_cut >= maxCuttingAngle)
+                            {
+                                throw new InvalidOperationException($"Не удалось подобрать угол резки: достигнут предел {maxCuttingAngle} град.");
+                            }
+
+                            _geometry.alfa_cut += 1;
+
+                            UpdateGrooveDepth();
+                            SelectCorpusGeometry();
+                        }
+
+                        SelectCapThickness();
+
+                        // Проверяем условие открывания крышки
+                        if (CheckCapClearance())
+                        {
+                            break;
+                        }
+
+                        // Увеличиваем зазор просвета и идем на новый круг
+                        _geometry.b_pr += _steps.ClearanceStep;
                     }
-
-                    SelectCapThickness();
                     break;
 
                 case "vertical":
+
+                    if (_geometry.b_pr < _limits.Clearances)
+                    {
+                        _geometry.b_pr = _limits.Clearances; // зазор просвета без последующих изменений
+                    }
 
                     if (_geometry.h < _geometry.r_5)
                     {
@@ -94,6 +130,7 @@ namespace Billet
                 default: break;
             }
         }
+
 
         private void SelectCapGeometry()
         {
@@ -529,6 +566,22 @@ namespace Billet
             }
             else
             {
+                return false;
+            }
+        }
+
+        bool CheckCapClearance()
+        {
+            double L1 = R_in + _geometry.D_corp_ex / 2 + _geometry.a;
+            double L2 = L1 + _geometry.b_pr;
+            double R = Math.Pow(Math.Pow(L1, 2) + Math.Pow(_geometry.s_11, 2), 0.5);
+            double b_min = L2 - R;
+            if (b_min >= _limits.Clearances)
+            {
+                return true;
+            }
+            else
+            { 
                 return false;
             }
         }
